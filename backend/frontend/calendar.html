@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic Calendar</title>
+    <style>
+      :root{--bg:#0f172a;--panel:#111827;--muted:#6b7280;--text:#e5e7eb;--accent:#6366f1;--accent2:#22d3ee;--border:#1f2937;}
+      html,body{margin:0;height:100%;background:radial-gradient(1200px circle at 10% 10%,#0b1024,var(--bg));color:var(--text);font-family:ui-sans-serif,system-ui,Segoe UI,Roboto;}
+      header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:#0b1222;border-bottom:1px solid var(--border)}
+      main{max-width:1100px;margin:0 auto;padding:18px}
+      .card{background:linear-gradient(180deg,rgba(31,41,55,.6),rgba(17,24,39,.6));border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+      button{border:1px solid var(--border);background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0a0f1f;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:600}
+      input{background:#0b1222;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:8px 10px}
+      .row{display:flex;gap:8px;flex-wrap:wrap}
+      ul{list-style:none;margin:0;padding:0}
+      li{padding:6px 8px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:#0b1222}
+      .msg{color:var(--muted);min-height:1rem}
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>Clinic Calendar</div>
+      <div id="userInfo"></div>
+    </header>
+    <main>
+      <div class="card">
+        <h3>Sign In</h3>
+        <div class="row">
+          <input id="username" placeholder="reception@example.com" />
+          <input id="password" type="password" placeholder="Test@123" />
+          <button id="btnLogin">Sign In</button>
+        </div>
+        <div id="authMsg" class="msg"></div>
+      </div>
+      <div class="card">
+        <h3>Monthly Calendar</h3>
+        <div class="row">
+          <button id="prevBtn">Prev</button>
+          <div id="monthLabel" style="padding:8px 12px;color:var(--text)"></div>
+          <button id="nextBtn">Next</button>
+          <button id="todayBtn" style="margin-left:8px">Today</button>
+        </div>
+        <div id="calendar" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <h3>Selected Day</h3>
+        <ul id="dayList"></ul>
+      </div>
+    </main>
+    <script>
+      const API = {
+        async call(path, options={}) {
+          const url = new URL(path, window.location.origin).toString();
+          const res = await fetch(url, { credentials:'include', headers:{'accept':'application/json', ...(options.headers||{})}, ...options});
+          const ct = res.headers.get('content-type')||''; const body = ct.includes('application/json') ? await res.json().catch(()=>({})) : await res.text();
+          if(!res.ok){ const d = body?.detail||res.statusText; throw new Error(typeof d==='string'?d:JSON.stringify(d)); }
+          return body;
+        },
+        login(u,p){ return this.call('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})}); },
+        me(){ return this.call('/auth/me'); },
+        calendar(start,end){ return this.call(`/appointments/calendar?start=${start}&end=${end}`); },
+      };
+
+      function fmtDate(d){ return d.toISOString().slice(0,10); }
+      function monthRange(date){
+        const y=date.getFullYear(), m=date.getMonth();
+        const first=new Date(y,m,1);
+        const last=new Date(y,m+1,0);
+        return {first,last};
+      }
+      function addDays(d, n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+
+      async function init() {
+        // Try to show current user
+        try { const u = await API.me(); document.getElementById('userInfo').textContent = `${u.name} (${u.role})`; } catch {}
+        document.getElementById('btnLogin').addEventListener('click', async ()=>{
+          const u = document.getElementById('username').value;
+          const p = document.getElementById('password').value;
+          const msg = document.getElementById('authMsg');
+          msg.textContent = '';
+          try {
+            const me = await API.login(u,p);
+            document.getElementById('userInfo').textContent = `${me.name} (${me.role})`;
+            msg.textContent = 'Signed in';
+          } catch(e) {
+            msg.textContent = e.message || 'Login failed';
+          }
+        });
+
+        const calendarEl = document.getElementById('calendar');
+        const dayList = document.getElementById('dayList');
+        let current = new Date();
+        const monthLabel = document.getElementById('monthLabel');
+        document.getElementById('prevBtn').onclick = ()=>{ current.setMonth(current.getMonth()-1); renderMonth(); };
+        document.getElementById('nextBtn').onclick = ()=>{ current.setMonth(current.getMonth()+1); renderMonth(); };
+        document.getElementById('todayBtn').onclick = ()=>{ current = new Date(); renderMonth(); };
+
+        async function renderMonth(){
+          const {first,last} = monthRange(current);
+          monthLabel.textContent = first.toLocaleString(undefined,{month:'long', year:'numeric'});
+          // Fetch events for range
+          let events=[];
+          try{ events = await API.calendar(fmtDate(first), fmtDate(last)); }catch{}
+          const byDay = {};
+          for(const e of events){ (byDay[e.date] ||= []).push(e); }
+
+          // Build grid (6 weeks x 7 days)
+          const startGrid = addDays(first, -((first.getDay()+6)%7)); // Monday-first grid
+          const grid = document.createElement('div');
+          grid.style.display='grid';
+          grid.style.gridTemplateColumns='repeat(7, 1fr)';
+          grid.style.gap='8px';
+
+          const headerNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+          for(const h of headerNames){
+            const hd = document.createElement('div');
+            hd.textContent = h;
+            hd.style.color='var(--muted)';
+            hd.style.textAlign='center';
+            grid.appendChild(hd);
+          }
+
+          for(let i=0;i<42;i++){
+            const d = addDays(startGrid, i);
+            const cell = document.createElement('div');
+            cell.style.border='1px solid var(--border)';
+            cell.style.borderRadius='10px';
+            cell.style.padding='8px';
+            cell.style.minHeight='70px';
+            cell.style.background='#0b1222';
+            const isOtherMonth = d.getMonth() !== current.getMonth();
+            const dateStr = fmtDate(d);
+            const title = document.createElement('div');
+            title.textContent = d.getDate();
+            title.style.color = isOtherMonth ? 'var(--muted)' : 'var(--text)';
+            title.style.fontWeight='600';
+            grid.appendChild(cell);
+            cell.appendChild(title);
+            const evts = byDay[dateStr] || [];
+            if(evts.length){
+              const dot = document.createElement('div');
+              dot.style.marginTop='6px';
+              dot.style.height='6px';
+              dot.style.width='6px';
+              dot.style.borderRadius='999px';
+              dot.style.background='var(--accent2)';
+              cell.appendChild(dot);
+            }
+            cell.style.cursor='pointer';
+            cell.onclick = async ()=>{
+              dayList.innerHTML='';
+              const evs = byDay[dateStr] || [];
+              if(evs.length===0){
+                const li=document.createElement('li'); li.textContent='No appointments'; dayList.appendChild(li);
+              }else{
+                for(const e of evs){
+                  const li=document.createElement('li'); li.textContent=e.title; dayList.appendChild(li);
+                }
+              }
+            };
+          }
+          calendarEl.innerHTML='';
+          calendarEl.appendChild(grid);
+        }
+        renderMonth();
+      }
+      init();
+    </script>
+  </body>
+  </html>

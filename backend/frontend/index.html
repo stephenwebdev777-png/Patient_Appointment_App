@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic Console</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">Clinic Console</div>
+        <div id="userBadge" class="user-badge">Not signed in</div>
+      </header>
+
+      <main>
+        <section id="authSection" class="card">
+          <h2>Sign In</h2>
+          <form id="loginForm" class="form">
+            <div class="field">
+              <label>Email / Phone</label>
+              <input id="username" type="text" placeholder="reception@example.com" required />
+            </div>
+            <div class="field">
+              <label>Password</label>
+              <input id="password" type="password" placeholder="••••••••" required />
+            </div>
+            <button type="submit" class="btn primary">Sign In</button>
+            <div id="authMsg" class="msg"></div>
+          </form>
+        </section>
+
+        <section id="consoleSection" class="hidden">
+          <nav class="tabs">
+            <button data-tab="patients" class="tab active">Patients</button>
+            <button data-tab="appointments" class="tab">Appointments</button>
+            <button data-tab="doctors" class="tab">Doctors</button>
+            <button data-tab="payments" class="tab">Payments</button>
+            <button data-tab="schedule" class="tab">Today</button>
+          </nav>
+
+          <div id="tabPatients" class="tabpane active">
+            <div class="grid">
+              <div class="card">
+                <h3>Create Patient</h3>
+                <form id="createPatientForm" class="form">
+                  <div class="field">
+                    <label>Full Name</label>
+                    <input id="p_full_name" type="text" required />
+                  </div>
+                  <div class="field">
+                    <label>Phone</label>
+                    <input id="p_phone" type="text" required />
+                  </div>
+                  <div class="actions">
+                    <button class="btn primary" type="submit">Create</button>
+                  </div>
+                </form>
+                <div id="createPatientMsg" class="msg"></div>
+              </div>
+
+              <div class="card">
+                <h3>Search Patients</h3>
+                <div class="form row">
+                  <input id="p_query" type="text" placeholder="Search by name or phone" />
+                  <button id="btnSearch" class="btn">Search</button>
+                </div>
+                <ul id="patientResults" class="list"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div id="tabAppointments" class="tabpane">
+            <div class="card">
+              <h3>Create New Appointment</h3>
+              <form id="createApptForm" class="form grid2">
+                <div>
+                  <div class="field">
+                    <label>Patient</label>
+                    <input id="a_patient_search" type="text" placeholder="Name or ID" />
+                    <ul id="a_patient_list" class="list"></ul>
+                    <input id="a_patient_id" type="hidden" required />
+                  </div>
+                  <div class="field">
+                    <label>Doctor</label>
+                    <input id="a_doctor_search" type="text" placeholder="Name or ID" />
+                    <ul id="a_doctor_list" class="list"></ul>
+                    <input id="a_doctor_id" type="hidden" required />
+                  </div>
+                  <div class="field">
+                    <label>Notes</label>
+                    <input id="a_notes" type="text" placeholder="Add appointment notes" />
+                  </div>
+                </div>
+                <div>
+                  <div class="field">
+                    <label>Scheduling</label>
+                    <div class="row" style="margin-top:6px">
+                      <button id="apptPrev" class="btn">Prev</button>
+                      <div id="apptMonthLabel" style="padding:8px 12px"></div>
+                      <button id="apptNext" class="btn">Next</button>
+                      <button id="apptToday" class="btn" style="margin-left:8px">Today</button>
+                    </div>
+                    <div id="apptCalendar" class="micro-cal" style="margin-top:6px"></div>
+                    <input id="a_date" type="date" required style="display:none" />
+                    <div class="row" style="margin-top:6px">
+                      <input id="a_date_display" type="text" placeholder="dd-mm-yyyy" disabled />
+                    </div>
+                  </div>
+                  <div class="grid2">
+                    <div class="field">
+                      <label>Start Time</label>
+                      <input id="a_start_time" type="time" required />
+                    </div>
+                    <div class="field">
+                      <label>End Time</label>
+                      <input id="a_end_time" type="time" required />
+                    </div>
+                  </div>
+                  <div class="msg" id="selectedSummary"></div>
+                  <div class="actions">
+                    <button class="btn" type="button" id="btnCancelAppt">Cancel</button>
+                    <button class="btn primary" type="submit">Book Appointment</button>
+                  </div>
+                </div>
+              </form>
+              <div id="createApptMsg" class="msg"></div>
+            </div>
+          </div>
+
+          <div id="tabDoctors" class="tabpane">
+            <div class="card">
+              <h3>Doctors</h3>
+              <div class="statsbar">
+                <div><span class="stat">Total: <span id="docTotal">0</span></span> <span class="stat">Active Today: <span id="docActiveToday">0</span></span></div>
+                <div><button id="btnShowAddDoctor" class="btn primary">+ Add Doctor</button></div>
+              </div>
+              <form id="createDoctorForm" class="form grid2 hidden">
+                <div class="field"><label>Name*</label><input id="d_name" required/></div>
+                <div class="field"><label>Specialization</label><input id="d_spec"/></div>
+                <div class="field"><label>Phone</label><input id="d_phone"/></div>
+                <div class="field"><label>Email</label><input id="d_email"/></div>
+                <div class="field"><label>Experience (years)</label><input id="d_exp" type="number"/></div>
+                <div class="field"><label>Status</label><select id="d_active"><option value="true">Active</option><option value="false">Inactive</option></select></div>
+                <div class="span2 actions"><button id="btnCreateDoctor" class="btn primary" type="button">Create</button></div>
+                <div id="createDoctorMsg" class="msg"></div>
+              </form>
+              <div id="doctorCards" class="doctor-cards"></div>
+              <div class="msg">Click a doctor card to select for appointment</div>
+            </div>
+          </div>
+
+          <div id="tabPayments" class="tabpane">
+            <div class="grid">
+              <div class="card">
+                <h3>Record Payment</h3>
+                <form id="paymentForm" class="form grid2">
+                  <div class="field">
+                    <label>Appointment ID</label>
+                    <input id="pay_appointment_id" type="number" required />
+                  </div>
+                  <div class="field">
+                    <label>Patient ID</label>
+                    <input id="pay_patient_id" type="number" required />
+                  </div>
+                  <div class="field">
+                    <label>Amount</label>
+                    <input id="pay_amount" type="number" step="0.01" required />
+                  </div>
+                  <div class="field">
+                    <label>Method</label>
+                    <select id="pay_method">
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI</option>
+                      <option value="card">Card</option>
+                      <option value="bank_transfer">Bank Transfer</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Status</label>
+                    <select id="pay_status">
+                      <option value="paid">Paid</option>
+                      <option value="partial">Partial</option>
+                      <option value="pending">Pending</option>
+                    </select>
+                  </div>
+                  <div class="field span2">
+                    <label>Notes</label>
+                    <input id="pay_notes" type="text" />
+                  </div>
+                  <div class="actions span2">
+                    <button class="btn primary" type="submit">Record</button>
+                  </div>
+                </form>
+                <div id="payMsg" class="msg"></div>
+              </div>
+              <div class="card">
+                <h3>Collections</h3>
+                <div class="form row">
+                  <input id="daily_date" type="date" />
+                  <button id="btnDaily" class="btn">View</button>
+                  <span id="todayBadge" class="stat" style="margin-left:8px"></span>
+                  <input id="rev_month" type="month" />
+                  <button id="btnMonthly" class="btn">Monthly</button>
+                </div>
+                <div class="msg" id="dailyTotalMsg"></div>
+                <ul id="dailyItems" class="list"></ul>
+                <ul id="reportResults" class="list"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div id="tabSchedule" class="tabpane">
+            <div class="card">
+              <h3>Today’s Schedule</h3>
+              <div class="form row">
+                <button id="btnSchedule" class="btn">Refresh</button>
+              </div>
+              <div class="form row" style="margin-top:8px">
+                <button id="prevMonth" class="btn">Prev</button>
+                <div id="monthLabel" style="padding:8px 12px"></div>
+                <button id="nextMonth" class="btn">Next</button>
+                <button id="todayMonth" class="btn" style="margin-left:8px">Today</button>
+              </div>
+              <div id="monthGrid" style="margin-top:8px"></div>
+              <div id="scheduleGrid" style="margin-top:12px"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>© Clinic</span>
+      </footer>
+    </div>
+    <script src="./app.js" type="module"></script>
+  </body>
+  </html>

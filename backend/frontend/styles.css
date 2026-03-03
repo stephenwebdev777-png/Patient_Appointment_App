@@ -1,0 +1,128 @@
+:root {
+  --bg: #172037;
+  --panel: #1b2643;
+  --muted: #7b8499;
+  --text: #f1f5f9;
+  --accent: #7c83ff;
+  --accent-2: #34e5ff;
+  --danger: #ef4444;
+  --ok: #10b981;
+  --border: #27344f;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;
+  background: radial-gradient(1200px circle at 10% 10%, #162347, var(--bg));
+  color: var(--text);
+}
+.app { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 22px; background: rgba(17, 24, 39, 0.6); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; letter-spacing: .3px; }
+.user-badge { color: var(--muted); font-size: 0.9rem; }
+main { padding: 20px; max-width: 860px; margin: 0 auto; width: 100%; }
+.card {
+  background: linear-gradient(180deg, rgba(31,41,55,0.6), rgba(17,24,39,0.6));
+  border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+.hidden { display: none; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.span2 { grid-column: span 2; }
+h2, h3 { margin: 6px 0 12px; }
+.form .field { display: grid; gap: 6px; margin-bottom: 10px; }
+label { color: var(--muted); font-size: .9rem; }
+input, select {
+  appearance: none;
+  background: #0b1222; color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  outline: none; transition: border .2s, box-shadow .2s;
+}
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.25); }
+.actions { margin-top: 4px; }
+.btn {
+  border: 1px solid var(--border); color: var(--text);
+  background: linear-gradient(180deg, #0e1a33, #0a1226);
+  padding: 8px 12px; border-radius: 10px; cursor: pointer; transition: transform .05s ease;
+}
+.btn:hover { border-color: var(--accent-2); }
+.btn:active { transform: translateY(1px); }
+.btn.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: none; color: #0a0f1f; font-weight: 600;
+  box-shadow: 0 6px 18px rgba(52,229,255,0.18);
+}
+.msg { margin-top: 8px; font-size: .9rem; color: var(--muted); min-height: 1.2rem; }
+.msg.ok { color: var(--ok); }
+.msg.err { color: var(--danger); }
+.tabs { margin: 0 0 12px; display: flex; gap: 8px; }
+.tab { all: unset; padding: 8px 12px; border-radius: 10px; cursor: pointer; color: var(--muted); border: 1px solid transparent; }
+.tab.active { color: var(--text); border-color: var(--border); background: #0b1222; }
+.tabpane { display: none; }
+.tabpane.active { display: block; }
+.list { margin: 8px 0 0; padding: 0; list-style: none; }
+.list li { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; background: #0b1222; }
+footer { padding: 24px; color: var(--muted); text-align: center; }
+
+@media (max-width: 900px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: 1fr; }
+  main { padding: 16px; }
+}
+
+#apptCalendar { max-width: 320px; }
+
+/* Micro calendar */
+.micro-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.micro-header { text-align: center; font-size: .75rem; color: var(--muted); }
+.micro-cell {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0b1222;
+  min-height: 28px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.micro-cell .d {
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.micro-cell.other .d { color: var(--muted); }
+.micro-cell:hover { border-color: var(--accent-2); }
+.micro-cell.selected { outline: 2px solid rgba(52,229,255,0.35); }
+.micro-cell.today { border-color: var(--accent); }
+.micro-dot {
+  width: 4px; height: 4px; border-radius: 999px; background: var(--accent-2);
+  margin-top: 3px;
+}
+
+/* Time pills */
+.pill-group { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pill {
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px;
+  text-align: center; cursor: pointer; background: #0b1222; color: var(--text); font-size: .9rem;
+}
+.pill:hover { border-color: var(--accent-2); }
+.pill.active { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0a0f1f; font-weight: 600; }
+.pill.booked { background: #10172a; color: var(--muted); border-style: dashed; cursor: not-allowed; }
+
+/* Doctor cards and stats */
+.statsbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+.statsbar .stat { padding:6px 10px; border:1px solid var(--border); border-radius:10px; background:#0b1222; color:var(--text); }
+.doctor-cards { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+.doctor-card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; background:#0b1222; transition: box-shadow .15s; cursor:pointer; }
+.doctor-card:hover { box-shadow: 0 8px 20px rgba(52,229,255,.12); }
+.doctor-card .name { font-weight:700; }
+.doctor-card .sub { color:var(--muted); font-size:.9rem; }
+.doctor-card .badge { display:inline-block; padding:2px 8px; border-radius:999px; border:1px solid var(--border); font-size:.8rem; }
+
+/* Density dots */
+.dots { display:flex; gap:3px; margin-top:4px; }
+.dot { width:6px; height:6px; border-radius:999px; }
+.micro-cell.today { border-color: var(--accent-2); box-shadow: 0 0 0 2px rgba(52,229,255,.25) inset; }

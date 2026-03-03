@@ -1,0 +1,46 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: clinic_user
+      POSTGRES_PASSWORD: clinic_password
+      POSTGRES_DB: clinic_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinic_user -d clinic_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      APP_NAME: Psychotherapy Clinic Management API
+      ENVIRONMENT: production
+      SECRET_KEY: CHANGE_ME_SECRET_KEY
+      ACCESS_TOKEN_EXPIRE_MINUTES: "480"
+      SESSION_COOKIE_NAME: clinic_session
+      DATABASE_URL: postgresql+psycopg2://clinic_user:clinic_password@db:5432/clinic_db
+      DAILY_APPOINTMENT_LIMIT_PER_DOCTOR: "30"
+      APPOINTMENT_BUFFER_MINUTES: "5"
+      BACKEND_CORS_ORIGINS: '["http://localhost:3000"]'
+      TIMEZONE: UTC
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db_data:

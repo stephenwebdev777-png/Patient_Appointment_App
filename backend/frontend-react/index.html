@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic Console (React)</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" />
+    <style>
+      :root{--bg:#0f172a;--panel:#111827;--muted:#6b7280;--text:#e5e7eb;--accent:#6366f1;--accent2:#22d3ee;--border:#1f2937;}
+      html,body{margin:0;height:100%;background:radial-gradient(1200px circle at 10% 10%,#0b1024,var(--bg));color:var(--text);font-family:ui-sans-serif,system-ui,Segoe UI,Roboto;}
+      .app{min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
+      header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:#0b1222;border-bottom:1px solid var(--border)}
+      main{max-width:1100px;margin:0 auto;padding:18px}
+      .card{background:linear-gradient(180deg,rgba(31,41,55,.6),rgba(17,24,39,.6));border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+      .tabs{display:flex;gap:8px;margin-bottom:12px}
+      .tab{all:unset;padding:8px 12px;border-radius:10px;border:1px solid transparent;color:var(--muted);cursor:pointer}
+      .tab.active{color:var(--text);border-color:var(--border);background:#0b1222}
+      .row{display:flex;gap:8px;flex-wrap:wrap}
+      .field{display:grid;gap:6px;margin-bottom:10px}
+      input,select{background:#0b1222;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 12px}
+      button{border:1px solid var(--border);background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0a0f1f;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+      ul{list-style:none;margin:0;padding:0}
+      li{padding:6px 8px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:#0b1222}
+      .msg{color:var(--muted);min-height:1rem}
+      .ok{color:#10b981}.err{color:#ef4444}
+      .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+      .span2{grid-column:span 2}
+      .pill{padding:2px 8px;border-radius:999px;border:1px solid var(--border);font-size:.8rem}
+      .pill.active{color:#10b981;border-color:#10b981}
+      .pill.inactive{color:#ef4444;border-color:#ef4444}
+      .split{display:grid;grid-template-columns:1.3fr .7fr;gap:12px}
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+    <script type="text/babel">
+      const API = {
+        async call(path, options={}) {
+          const url = new URL(path, window.location.origin).toString();
+          const res = await fetch(url, { credentials:'include', headers:{'accept':'application/json', ...(options.headers||{})}, ...options});
+          const ct = res.headers.get('content-type')||''; const body = ct.includes('application/json') ? await res.json().catch(()=>({})) : await res.text();
+          if(!res.ok){ const d = body?.detail||res.statusText; throw new Error(typeof d==='string'?d:JSON.stringify(d)); }
+          return body;
+        },
+        me(){ return this.call('/auth/me'); },
+        login(u,p){ return this.call('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})}); },
+        logout(){ return this.call('/auth/logout',{method:'POST'}); },
+        patientsSearch(q){ return this.call('/patients/search?q='+encodeURIComponent(q)); },
+        patient(id){ return this.call('/patients/'+id); },
+        patientUpdate(id, data){ return this.call('/patients/'+id,{ method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); },
+        patientTimeline(id){ return this.call('/patients/'+id+'/timeline'); },
+        patientAppointments(id){ return this.call('/appointments/patient/'+id); },
+        appointmentCheckin(id){ return this.call('/appointments/'+id+'/checkin',{ method:'POST'}); },
+        appointmentStatus(id, status){ return this.call('/appointments/'+id+'/status?status_value='+encodeURIComponent(status), { method:'POST' }); },
+        notesByPatient(id){ return this.call('/session-notes/patient/'+id); },
+        noteByAppointment(id){ return this.call('/session-notes/appointment/'+id); },
+        createNote(data){ return this.call('/session-notes/', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); },
+        updateNote(id, data){ return this.call('/session-notes/'+id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); },
+        deleteNote(id){ return this.call('/session-notes/'+id, { method:'DELETE' }); },
+        doctors(q){ return this.call('/auth/doctors'+(q?`?q=${encodeURIComponent(q)}`:'')); },
+        createDoctor(data){ return this.call('/auth/doctors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); },
+        createAppt(data){ return this.call('/appointments/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); },
+        calendar(start,end){ return this.call(`/appointments/calendar?start=${start}&end=${end}`); },
+        pay(data){ return this.call('/payments/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); },
+        daily(d){ return this.call('/payments/reports/daily?date_value='+d); },
+        monthly(y,m){ return this.call(`/payments/reports/monthly?year=${y}&month=${m}`); },
+        paymentsByAppointment(id){ return this.call('/payments/appointment/'+id); },
+        noShows(start,end){ return this.call(`/reports/no-shows?start_date=${start}&end_date=${end}`); },
+        revenueSummary(){ return this.call('/reports/revenue-summary'); },
+      };
+
+      function useAsync(fn, deps){ const [state,set]=React.useState({loading:false,error:null,data:null}); React.useEffect(()=>{ let alive=true; (async()=>{ try{ set(s=>({...s,loading:true,error:null})); const data=await fn(); alive&&set({loading:false,error:null,data}); }catch(e){ alive&&set({loading:false,error:e.message||'Error',data:null}); }})(); return ()=>{alive=false}; }, deps); return state; }
+
+      function Tabs({value,onChange}){ const tabs=['Calendar','Appointments','Patients','Doctors','Notes','Payments','Reports','Register']; return <div className="tabs">{tabs.map(t=> <button key={t} className={'tab'+(value===t?' active':'')} onClick={()=>onChange(t)}>{t}</button>)}</div>; }
+
+      function TimeSelect({id, value, onChange, step=30}){ const opts=[]; for(let h=0;h<24;h++){ for(let m=0;m<60;m+=step){ const hh=String(h).padStart(2,'0'); const mm=String(m).padStart(2,'0'); opts.push(`${hh}:${mm}:00`);} } return (<select id={id} value={value} onChange={e=>onChange(e.target.value)}>{opts.map(t=><option key={t} value={t}>{t}</option>)}</select>); }
+
+      function SearchSelect({label, fetcher, display, onSelect, placeholder}){ const [q,setQ]=React.useState(''); const [items,setItems]=React.useState([]); const [err,setErr]=React.useState(''); const search=async()=>{ setErr(''); try{ const r=await fetcher(q); setItems(r); }catch(e){ setErr(e.message||'Error'); } }; return (
+        <div className="field">
+          <label>{label}</label>
+          <div className="row"><input value={q} onChange={e=>setQ(e.target.value)} placeholder={placeholder||'Search'} /><button onClick={search}>Search</button></div>
+          {err && <div className="err">{err}</div>}
+          <ul>{items.map(it=> <li key={it.id} onClick={()=>onSelect(it)} style={{cursor:'pointer'}}>{display(it)}</li>)}</ul>
+        </div>
+      ); }
+
+      function AppointmentsForm({me}){ const [patient,setPatient]=React.useState(null); const [doctor,setDoctor]=React.useState(null); const [date,setDate]=React.useState(''); const [start,setStart]=React.useState('10:00:00'); const [end,setEnd]=React.useState('10:30:00'); const [msg,setMsg]=React.useState(''); const book=async()=>{ setMsg(''); if(!patient||!doctor||!date) return setMsg('Select patient, doctor and date'); if(end<=start) return setMsg('End time must be after start time'); try{ const a=await API.createAppt({patient_id:patient.id,doctor_id:doctor.id,appointment_date:date,start_time:start,end_time=end}); setMsg(`Created #${a.id} (${a.start_time}-${a.end_time})`);}catch(e){ setMsg(e.message||'Failed'); } }; return (
+        <div className="card">
+          <h3>Book Appointment</h3>
+          <div className="split">
+            <div>
+              <SearchSelect label="Patient" fetcher={(q)=>API.patientsSearch(q)} display={(p)=>`${p.id} · ${p.full_name} · ${p.phone}`} onSelect={p=>setPatient(p)} />
+              <SearchSelect label="Doctor" fetcher={(q)=>API.doctors(q)} display={(d)=>`${d.id} · ${d.name}${d.specialization? ' · '+d.specialization:''}`} onSelect={d=>setDoctor(d)} />
+            </div>
+            <div className="grid2">
+              <div className="field"><label>Date</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
+              <div className="field"><label>Start Time</label><TimeSelect id="start" value={start} onChange={setStart}/></div>
+              <div className="field"><label>End Time</label><TimeSelect id="end" value={end} onChange={setEnd}/></div>
+              <div className="span2"><button onClick={book}>Book</button></div>
+            </div>
+          </div>
+          <div className={/Created/.test(msg)?'msg ok':'msg err'}>{msg}</div>
+        </div>
+      ); }
+
+      function Doctors(){ const [items,setItems]=React.useState([]); const [q,setQ]=React.useState(''); const [msg,setMsg]=React.useState(''); const load=async()=>{ setMsg(''); try{ const r=await API.doctors(q||undefined); setItems(r);}catch(e){ setMsg(e.message||'Error'); } }; React.useEffect(()=>{ load(); },[]); const create=async(e)=>{ e.preventDefault(); const f=new FormData(e.currentTarget); const data=Object.fromEntries(f.entries()); data.is_active = !!data.is_active; try{ await API.createDoctor(data); setMsg('Doctor created'); e.currentTarget.reset(); load(); }catch(err){ setMsg(err.message||'Failed'); } }; return (
+        <div className="split">
+          <div className="card">
+            <h3>Add Doctor</h3>
+            <form className="grid2" onSubmit={create}>
+              <div className="field"><label>Name*</label><input name="name" required/></div>
+              <div className="field"><label>Specialization</label><input name="specialization" /></div>
+              <div className="field"><label>Phone</label><input name="phone" /></div>
+              <div className="field"><label>Email</label><input name="email" /></div>
+              <div className="field"><label>Age</label><input name="age" type="number"/></div>
+              <div className="field"><label>Gender</label><select name="gender"><option></option><option>male</option><option>female</option><option>other</option></select></div>
+              <div className="field"><label>Experience (years)</label><input name="experience" type="number"/></div>
+              <div className="field span2"><label>Notes</label><input name="notes"/></div>
+              <div className="field"><label>Active</label><select name="is_active"><option value="true">Active</option><option value="false">Inactive</option></select></div>
+              <div className="span2"><button type="submit">Create</button></div>
+            </form>
+            <div className="msg">{msg}</div>
+          </div>
+          <div className="card">
+            <h3>Doctors</h3>
+            <div className="row"><input placeholder="Search by name" value={q} onChange={e=>setQ(e.target.value)} /><button onClick={load}>Search</button></div>
+            <ul>{items.map(d=> <li key={d.id}><strong>{d.name}</strong> {d.specialization? ' · '+d.specialization:''} <span className={'pill '+(d.active?'active':'inactive')}>{d.active?'active':'inactive'}</span></li>)}</ul>
+          </div>
+        </div>
+      ); }
+
+      function Payments(){ const [msg,setMsg]=React.useState(''); const [reports,setReports]=React.useState([]); const submit=async(e)=>{ e.preventDefault(); const f=new FormData(e.currentTarget); const data=Object.fromEntries(f.entries()); try{ const p = await API.pay({ appointment_id:Number(data.appointment_id), patient_id:Number(data.patient_id), amount:Number(data.amount), payment_method:data.payment_method, payment_status:data.payment_status, notes:data.notes||undefined }); setMsg('Payment saved: receipt '+p.receipt_number);}catch(e){ setMsg(e.message||'Failed'); } }; const daily=async(e)=>{ const d=e.target.previousElementSibling.value || new Date().toISOString().slice(0,10); const r=await API.daily(d); setReports([`Daily ${r.date}: ₹${r.total_collected.toFixed(2)}`]); }; const monthly=async(e)=>{ const y=e.target.previousElementSibling.previousElementSibling.value; const m=e.target.previousElementSibling.value; if(!y||!m){ setReports(['Enter year and month']); return;} const r=await API.monthly(Number(y),Number(m)); setReports([`Monthly ${r.year}-${String(r.month).padStart(2,'0')}: Collected ₹${r.total_collected.toFixed(2)} | Pending ₹${r.pending_amount.toFixed(2)}`]); }; return (
+        <div className="split">
+          <div className="card">
+            <h3>Record Payment</h3>
+            <form onSubmit={submit} className="grid2">
+              <div className="field"><label>Appointment ID</label><input name="appointment_id" type="number" required/></div>
+              <div className="field"><label>Patient ID</label><input name="patient_id" type="number" required/></div>
+              <div className="field"><label>Amount</label><input name="amount" type="number" step="0.01" required/></div>
+              <div className="field"><label>Method</label><select name="payment_method"><option>cash</option><option>upi</option><option>card</option><option>bank_transfer</option></select></div>
+              <div className="field"><label>Status</label><select name="payment_status"><option>paid</option><option>partial</option><option>pending</option></select></div>
+              <div className="field span2"><label>Notes</label><input name="notes"/></div>
+              <div className="span2"><button type="submit">Record</button></div>
+            </form>
+            <div className={'msg '+(msg.includes('saved')?'ok':'err')}>{msg}</div>
+          </div>
+          <div className="card">
+            <h3>Collections</h3>
+            <div className="row">
+              <input type="date"/><button onClick={daily}>Daily</button>
+              <input type="number" placeholder="Year"/><input type="number" placeholder="Month"/><button onClick={monthly}>Monthly</button>
+            </div>
+            <ul>{reports.map((t,i)=><li key={i}>{t}</li>)}</ul>
+          </div>
+        </div>
+      ); }
+
+      function Register(){ const [msg,setMsg]=React.useState(''); const submit=async(e)=>{ e.preventDefault(); setMsg(''); const f=new FormData(e.currentTarget); const data=Object.fromEntries(f.entries()); try{ const res = await fetch('/auth/register/patient',{ method:'POST', credentials:'include', headers:{'Content-Type':'application/json','accept':'application/json'}, body: JSON.stringify({ name: data.name, email: data.email||null, phone: data.phone, password: data.password }) }); const body = await res.json(); if(!res.ok) throw new Error(body.detail || res.statusText); setMsg('Registered successfully. You are signed in as '+body.name);} catch(e){ setMsg(e.message||'Registration failed'); } }; return (
+        <div className="card">
+          <h3>Patient Self Register</h3>
+          <form onSubmit={submit} className="grid2">
+            <div className="field"><label>Name*</label><input name="name" required/></div>
+            <div className="field"><label>Phone*</label><input name="phone" required/></div>
+            <div className="field"><label>Email</label><input name="email"/></div>
+            <div className="field"><label>Password*</label><input name="password" type="password" required/></div>
+            <div className="span2"><button type="submit">Register</button></div>
+          </form>
+          <div className={'msg '+(msg.includes('success')?'ok':'err')}>{msg}</div>
+        </div>
+      ); }
+
+      function Notes(){ const [patient,setPatient]=React.useState(null); const [appointments,setAppointments]=React.useState([]); const [currentAppt,setCurrentAppt]=React.useState(null); const [notes,setNotes]=React.useState([]); const [msg,setMsg]=React.useState(''); const [form,setForm]=React.useState({ presenting_issues:'', session_notes:'', diagnosis:'', treatment_plan:'', risk_level:'low', followup_required:false, next_review_date:'', private_notes:''}); const onSelectPatient=async(p)=>{ setPatient(p); setMsg(''); const appts=await API.patientAppointments(p.id); setAppointments(appts); const all=await API.notesByPatient(p.id); setNotes(all); }; const onSelectAppt=(id)=>{ setCurrentAppt(id); }; const create=async(e)=>{ e.preventDefault(); if(!patient || !currentAppt){ setMsg('Select patient and appointment'); return;} try{ const payload={ ...form, appointment_id: currentAppt, patient_id: patient.id, followup_required: !!form.followup_required || form.followup_required==='on' }; const n=await API.createNote(payload); setMsg('Note added'); setNotes(ns=>[n, ...ns]); }catch(err){ setMsg(err.message||'Failed'); } }; const remove=async(id)=>{ if(!confirm('Delete this note?')) return; try{ await API.deleteNote(id); setNotes(ns=>ns.filter(n=>n.id!==id)); }catch(err){ alert(err.message||'Failed'); } }; return (
+        <div className="split">
+          <div className="card">
+            <h3>Notes</h3>
+            <SearchSelect label="Patient" fetcher={(q)=>API.patientsSearch(q)} display={(p)=>`${p.id} · ${p.full_name} · ${p.phone}`} onSelect={onSelectPatient} />
+            <div className="field">
+              <label>Appointment</label>
+              <select onChange={e=>onSelectAppt(Number(e.target.value))} value={currentAppt || ''}>
+                <option value="" disabled>Select appointment</option>
+                {appointments.map(a=> <option key={a.id} value={a.id}>#{a.id} · {a.appointment_date} {a.start_time}-{a.end_time} · {a.status}</option>)}
+              </select>
+            </div>
+            <form onSubmit={create} className="grid2">
+              <div className="field span2"><label>Presenting Issues</label><input value={form.presenting_issues} onChange={e=>setForm({...form,presenting_issues:e.target.value})} /></div>
+              <div className="field span2"><label>Session Notes</label><input value={form.session_notes} onChange={e=>setForm({...form,session_notes:e.target.value})} /></div>
+              <div className="field"><label>Diagnosis</label><input value={form.diagnosis} onChange={e=>setForm({...form,diagnosis:e.target.value})} /></div>
+              <div className="field"><label>Treatment Plan</label><input value={form.treatment_plan} onChange={e=>setForm({...form,treatment_plan:e.target.value})} /></div>
+              <div className="field"><label>Risk</label><select value={form.risk_level} onChange={e=>setForm({...form,risk_level:e.target.value})}><option>low</option><option>medium</option><option>high</option></select></div>
+              <div className="field"><label>Follow-up?</label><select value={form.followup_required?'true':'false'} onChange={e=>setForm({...form,followup_required:e.target.value==='true'})}><option value="false">No</option><option value="true">Yes</option></select></div>
+              <div className="field"><label>Next Review</label><input type="date" value={form.next_review_date} onChange={e=>setForm({...form,next_review_date:e.target.value})} /></div>
+              <div className="field"><label>Private Notes</label><input value={form.private_notes} onChange={e=>setForm({...form,private_notes:e.target.value})} /></div>
+              <div className="span2"><button type="submit">Add Note</button></div>
+            </form>
+            <div className={'msg '+(msg.includes('added')?'ok':'err')}>{msg}</div>
+          </div>
+          <div className="card">
+            <h3>Existing Notes</h3>
+            <ul>{notes.map(n=> <li key={n.id}>#{n.id} · risk {n.risk_level} · {n.created_at || ''} <button style={{marginLeft:8}} onClick={()=>remove(n.id)}>Delete</button><div>{n.session_notes || ''}</div></li>)}</ul>
+          </div>
+        </div>
+      ); }
+
+      function Patients(){ const [q,setQ]=React.useState(''); const [items,setItems]=React.useState([]); const [sel,setSel]=React.useState(null); const [msg,setMsg]=React.useState(''); const [timeline,setTimeline]=React.useState([]); const [appointments,setAppointments]=React.useState([]); const search=async()=>{ setMsg(''); try{ const r=await API.patientsSearch(q); setItems(r);}catch(e){ setMsg(e.message||'Search failed'); } }; const load=async(id)=>{ const p=await API.patient(id); setSel(p); const t=await API.patientTimeline(id); setTimeline(t.timeline||[]); const a=await API.patientAppointments(id); setAppointments(a); }; const save=async(e)=>{ e.preventDefault(); const f=new FormData(e.currentTarget); const data=Object.fromEntries(f.entries()); try{ const p=await API.patientUpdate(sel.id, data); setSel(p); setMsg('Updated'); }catch(e){ setMsg(e.message||'Update failed'); } }; const checkin=async(id)=>{ try{ const a=await API.appointmentCheckin(id); setAppointments(appts=>appts.map(x=>x.id===id?a:x)); }catch(e){ alert(e.message||'Failed'); } }; const setStatus=async(id,status)=>{ try{ const a=await API.appointmentStatus(id,status); setAppointments(appts=>appts.map(x=>x.id===id?a:x)); }catch(e){ alert(e.message||'Failed'); } }; const loadPayments=async(id)=>{ const list=await API.paymentsByAppointment(id); alert('Payments:\\n'+list.map(p=>'#'+p.id+' ₹'+p.amount+' '+p.payment_status).join('\\n')); }; return (
+        <div className="split">
+          <div className="card">
+            <h3>Patients</h3>
+            <div className="row"><input placeholder="Search by name/phone" value={q} onChange={e=>setQ(e.target.value)} /><button onClick={search}>Search</button></div>
+            <ul>{items.map(p=> <li key={p.id} onClick={()=>load(p.id)} style={{cursor:'pointer'}}>{p.id} · {p.full_name} · {p.phone} · {p.patient_code}</li>)}</ul>
+            <div className="msg">{msg}</div>
+          </div>
+          <div className="card">
+            <h3>Details</h3>
+            {sel ? (
+              <form onSubmit={save} className="grid2">
+                <div className="field"><label>Name</label><input name="full_name" defaultValue={sel.full_name}/></div>
+                <div className="field"><label>Phone</label><input name="phone" defaultValue={sel.phone}/></div>
+                <div className="field"><label>Email</label><input name="email" defaultValue={sel.email||''}/></div>
+                <div className="field span2"><label>Address</label><input name="address" defaultValue={sel.address||''}/></div>
+                <div className="span2"><button type="submit">Save</button></div>
+              </form>
+            ) : <div className="msg">Select a patient</div>}
+            <h4>Appointments</h4>
+            <ul>{appointments.map(a=> <li key={a.id}>#{a.id} · {a.appointment_date} {a.start_time}-{a.end_time} · {a.status} <button onClick={()=>checkin(a.id)} style={{marginLeft:8}}>Check-in</button> <button onClick={()=>setStatus(a.id,'completed')}>Complete</button> <button onClick={()=>setStatus(a.id,'cancelled')}>Cancel</button> <button onClick={()=>loadPayments(a.id)}>Payments</button></li>)}</ul>
+            <h4>Timeline</h4>
+            <ul>{timeline.length ? timeline.map((t,i)=> <li key={i}>{t.type} · {t.date || t.created_at || ''} · {t.status || t.amount || ''}</li>) : <li>No history</li>}</ul>
+          </div>
+        </div>
+      ); }
+
+      function Reports(){ const [msg,setMsg]=React.useState(''); const [noShows,setNoShows]=React.useState([]); const [summary,setSummary]=React.useState(''); const loadNoShows=async(e)=>{ const form=e.currentTarget; e.preventDefault(); const start=form.start.value; const end=form.end.value; try{ const r=await API.noShows(start,end); setNoShows(r); }catch(err){ setMsg(err.message||'Failed'); } }; const loadSummary=async()=>{ const s=await API.revenueSummary(); setSummary(s.message); }; return (
+        <div className="split">
+          <div className="card">
+            <h3>No-Shows</h3>
+            <form onSubmit={loadNoShows} className="row"><input name="start" type="date" required/><input name="end" type="date" required/><button type="submit">Load</button></form>
+            <ul>{noShows.map(a=> <li key={a.id}>#{a.id} · {a.appointment_date} {a.start_time}-{a.end_time} · {a.status}</li>)}</ul>
+          </div>
+          <div className="card">
+            <h3>Revenue Summary</h3>
+            <button onClick={loadSummary}>Show Tip</button>
+            <div className="msg">{summary}</div>
+          </div>
+        </div>
+      ); }
+
+      function CalendarView(){ const ref=React.useRef(); const [range,setRange]=React.useState({start:null,end:null}); const [dayEvents,setDayEvents]=React.useState([]); React.useEffect(()=>{ const calendarEl=ref.current; let calendar=new FullCalendar.Calendar(calendarEl,{ initialView:'dayGridMonth', themeSystem:'standard', height:560, datesSet: async (info)=>{ const start=info.startStr.slice(0,10); const end=info.endStr.slice(0,10); setRange({start,end}); const events = await API.calendar(start,end); calendar.removeAllEvents(); calendar.addEventSource(events.map(e=>({title:e.title, start:e.date }))); }, dateClick: async (info)=>{ const d=info.dateStr; const events = await API.calendar(d,d); setDayEvents(events.filter(e=>e.date===d)); } }); calendar.render(); return ()=>calendar.destroy(); },[]); return (
+        <div className="split">
+          <div className="card"><h3>Calendar</h3><div ref={ref}></div></div>
+          <div className="card"><h3>Selected Day</h3><ul>{(dayEvents.length?dayEvents:[{title:'No appointments'}]).map((e,i)=><li key={i}>{e.title}</li>)}</ul></div>
+        </div>
+      ); }
+
+      function Auth({onReady}){ const [u,setU]=React.useState('reception@example.com'); const [p,setP]=React.useState('Test@123'); const [m,setM]=React.useState(''); const submit=async(e)=>{ e.preventDefault(); setM(''); try{ const me=await API.login(u,p); onReady(me);}catch(e){ setM(e.message||'Login failed'); } }; return (
+        <div className="card">
+          <h3>Sign In</h3>
+          <form onSubmit={submit} className="grid2">
+            <div className="field"><label>Email/Phone</label><input value={u} onChange={e=>setU(e.target.value)} /></div>
+            <div className="field"><label>Password</label><input type="password" value={p} onChange={e=>setP(e.target.value)} /></div>
+            <div className="span2"><button type="submit">Sign In</button></div>
+          </form>
+          <div className="msg err">{m}</div>
+        </div>
+      ); }
+
+      function App(){
+        const [me,setMe]=React.useState(null);
+        const [tab,setTab]=React.useState('Calendar');
+        const [badge,setBadge]=React.useState('');
+        React.useEffect(()=>{ (async()=>{ try{ const m=await API.me(); setMe(m);}catch{} })(); const today=new Date().toISOString().slice(0,10); API.daily(today).then(r=>setBadge(`Today ₹${r.total_collected.toFixed(2)}`)).catch(()=>{}); },[]);
+        const doLogout=async()=>{ try{ await API.logout(); location.reload(); }catch{} };
+        if(!me){ return <div className="app"><header><div>Clinic Console</div><div/></header><main><Auth onReady={setMe}/></main></div>; }
+        return (
+          <div className="app">
+            <header><div>Clinic Console</div><div>{badge && <span style={{marginRight:12}}>{badge}</span>}{me.name} ({me.role}) <button style={{marginLeft:12}} onClick={doLogout}>Logout</button></div></header>
+            <main>
+              <Tabs value={tab} onChange={setTab}/>
+              {tab==='Calendar' && <CalendarView/>}
+              {tab==='Appointments' && <AppointmentsForm me={me}/>}
+              {tab==='Patients' && <Patients/>}
+              {tab==='Doctors' && <Doctors/>}
+              {tab==='Notes' && <Notes/>}
+              {tab==='Payments' && <Payments/>}
+              {tab==='Reports' && <Reports/>}
+              {tab==='Register' && <Register/>}
+            </main>
+            <footer style={{textAlign:'center',padding:'14px',color:'#6b7280'}}>© Clinic</footer>
+          </div>
+        );
+      }
+      ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+    </script>
+  </body>
+  </html>
